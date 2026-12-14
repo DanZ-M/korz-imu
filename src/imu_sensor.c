@@ -203,9 +203,11 @@ static int imu_sensor_init(const struct device *dev)
 	return 0;
 }
 
+/* priority 99: after the sensor driver (CONFIG_SENSOR_INIT_PRIORITY, 90). It has to be a plain number: the
+ * macro pastes it into a section name, so an expression like "X + 1" breaks the link. */
 #define IMU_SENSOR(n)                                                                              \
 	DEVICE_DT_INST_DEFINE(n, imu_sensor_init, NULL, NULL, NULL, POST_KERNEL,                   \
-			      CONFIG_SENSOR_INIT_PRIORITY + 1, NULL);
+			      99, NULL);
 
 DT_INST_FOREACH_STATUS_OKAY(IMU_SENSOR)
 
