@@ -204,8 +204,8 @@ static int imu_sensor_init(const struct device *dev)
 }
 
 #define IMU_SENSOR(n)                                                                              \
-	DEVICE_DT_INST_DEFINE(n, imu_sensor_init, NULL, NULL, NULL, APPLICATION,                   \
-			      CONFIG_APPLICATION_INIT_PRIORITY, NULL);
+	DEVICE_DT_INST_DEFINE(n, imu_sensor_init, NULL, NULL, NULL, POST_KERNEL,                   \
+			      CONFIG_SENSOR_INIT_PRIORITY + 1, NULL);
 
 DT_INST_FOREACH_STATUS_OKAY(IMU_SENSOR)
 
