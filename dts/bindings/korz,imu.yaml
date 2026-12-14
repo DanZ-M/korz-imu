@@ -11,4 +11,4 @@ properties:
     description: The motion sensor (for example &mpu6050)
   int-gpios:
     type: phandle-array
-    description: The sensor's INT pin. Reserved: it is not used yet, the sensor is read by polling.
+    description: The sensor's INT pin. Reserved, not used yet; the sensor is read by polling.
