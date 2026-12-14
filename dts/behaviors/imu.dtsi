@@ -1,0 +1,11 @@
+/* korz-imu: &imu IMU_SET_FLAT ...  (needs #include <dt-bindings/korz/imu.h>) */
+/ {
+    behaviors {
+        /omit-if-no-ref/
+        imu: imu {
+            compatible = "korz,behavior-imu";
+            #binding-cells = <1>;
+            display-name = "IMU";
+        };
+    };
+};

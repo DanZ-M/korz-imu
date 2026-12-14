@@ -1,18 +1,18 @@
 # korz-imu
 
-ZMK module for the MPU6050 (or any Zephyr accelerometer + gyroscope sensor).
+ZMK module for the MPU6050 (or any Zephyr accelerometer + gyroscope sensor) on the dongle.
 
 | File | What it is |
 |---|---|
-| `src/imu_mouse.c` | `korz,imu-mouse`: the sensor as a pointing device. Tilt mode (neutral pose taken at start, optional clutch button that re-zeroes) or air-mouse mode (rotation speed). Emits relative X/Y; a `zmk,input-listener` makes mouse reports. |
-| `src/imu_log.c` | Bring-up test: prints acceleration (mg) and rotation speed (mdps) over the USB serial log. |
+| `src/imu_sensor.c` | `korz,imu`: the one reader of the sensor. Slow at rest, fast while moving or on the mouse layer. Raises `korz_imu_changed` (motion, still, shake, orientation), keeps the chip temperature. |
+| `src/imu_core.c` | Plain C (tested on the computer with `sh tests/run.sh`): orientation 0/180 with hysteresis and a still-time, motion, shake, flat reference. |
+| `src/imu_mouse.c` | `korz,imu-mouse`: the readings as a pointing device (tilt or air mouse). Moves only while the mouse layer is active. |
+| `src/behavior_imu.c` | `&imu IMU_SET_FLAT / IMU_ORIENT_LOCK / IMU_ORIENT_AUTO / IMU_ORIENT_TOGGLE` (`dt-bindings/korz/imu.h`, `behaviors/imu.dtsi`). |
+| `include/korz/imu.h` | Public interface: `korz_imu_changed`, `korz_imu_orientation()`, `korz_imu_get_temp()`. |
 
-Wiring and nodes belong to the shield (the korz config repo has them in
-`boards/shields/korzdongle_addons/korzdongle_imumouse.overlay`).
+Configuration: one switch per part in korzdongle.conf (`CONFIG_KORZ_IMU`, `CONFIG_KORZ_IMU_MOUSE`),
+every value in `config/imu_config.h` (template `imu_config.h` here). Kconfig holds no values.
+Wiring (bus, address, pins) is in the shield overlays of the config repo.
 
-Settings: `KORZ_IMU_MOUSE`, `KORZ_IMU_MODE_TILT` / `_GYRO`, `KORZ_IMU_SPEED`, `KORZ_IMU_TILT_RANGE`,
-`KORZ_IMU_TILT_DEADZONE`, `KORZ_IMU_GYRO_GAIN`, `KORZ_IMU_GYRO_DEADZONE`, `KORZ_IMU_POLL_MS`,
-`KORZ_IMU_DEBUG`; `KORZ_IMU` / `KORZ_IMU_PERIOD_MS` for the log test.
-
-Planned here (not built yet): gesture engine (rotation and taps to ZMK behaviors, per layer), gyro
-bias calibration, temperature channel, 3D-mouse layer.
+The e-paper (korz-epaper) listens to `korz_imu_changed` to wake the eyes; it needs nothing else from here.
+Planned: the display flip (needs a small change in the e-paper driver), the temperature on the screen.

@@ -1,0 +1,9 @@
+description: korz-imu command (flat reference, orientation lock)
+
+compatible: "korz,behavior-imu"
+
+include: one_param.yaml
+
+properties:
+  "#binding-cells":
+    const: 1

@@ -1,5 +1,5 @@
-# MPU6050 (or any Zephyr accelerometer + gyro sensor) used as a pointing device: tilt the
-# board to move the pointer, or turn it like an air mouse. Pair it with a `zmk,input-listener`.
+# The motion sensor as a pointing device: tilt the board to move the pointer, or turn it like an air
+# mouse. The readings come from the korz,imu node. Pair it with a `zmk,input-listener`.
 description: IMU (motion sensor) pointing device
 
 compatible: "korz,imu-mouse"
@@ -7,10 +7,6 @@ compatible: "korz,imu-mouse"
 include: base.yaml
 
 properties:
-  sensor:
-    type: phandle
-    required: true
-    description: The motion sensor (for example &mpu6050)
   enable-gpios:
     type: phandle-array
     description: |
