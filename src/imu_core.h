@@ -27,7 +27,7 @@ struct imu {
 	uint32_t last_peak;
 	uint32_t peak_t[8];
 	uint8_t peak_n;
-	int16_t orient;       /* 0 or 180 */
+	int16_t orient;       /* 0, 90, 180 or 270: the turn of the picture, degrees clockwise */
 };
 
 void imu_init(struct imu *s);

@@ -5,17 +5,28 @@
  * Switch the whole module off with CONFIG_KORZ_IMU=n (the mouse part: CONFIG_KORZ_IMU_MOUSE=n)
  * in korzdongle.conf; the keymap still builds, &imu then does nothing.
  *
- * AXES. The sensor is glued somewhere inside the dongle, so say which sensor axis points where.
- * Read the numbers with IMU_LOG_MS (a few lines below), put the dongle in its normal upright
- * position and look: the axis that shows about +-1000 mg is the one gravity pulls on.
+ * AXES. The sensor sits somewhere inside the dongle, so say which sensor axis points where.
+ * Read the numbers with IMU_LOG_MS (a few lines below), put the dongle in each position
+ * and look: the axis that shows about +-1000 mg is the one gravity pulls on.
  * =========================================================================== */
 
-/* which sensor axis carries "up" for the display: 0 = X, 1 = Y, 2 = Z */
-#define IMU_UP_AXIS               1
-/* +1: the display is the right way up (0 degrees) when that axis reads positive; -1: the other way */
-#define IMU_UP_SIGN               1
-/* which axis gravity pulls on when the dongle lies flat, and with what sign (&imu IMU_SET_FLAT) */
-#define IMU_FLAT_AXIS             2
+/* DISPLAY ORIENTATION. The dongle can stand in up to four positions; in each one gravity pulls on one
+ * sensor axis. For every position say which axis (0 = X, 1 = Y, 2 = Z, -1 = position not used) and
+ * which sign it reads there (+1 or -1: the axis points up = +1). The number in the name is the turn of the
+ * picture in degrees clockwise that makes it upright again. Other positions (lying flat, in the
+ * middle of a turn) keep the last orientation.
+ * Mounted as now: display standing up = +Z; turned 90 degrees to the right (clockwise, seen from the front) = -Y. */
+#define IMU_POSE0_AXIS            2    /* upright: the picture is not turned */
+#define IMU_POSE0_SIGN            1
+#define IMU_POSE90_AXIS           1    /* turned to the left: the picture turns 90 degrees clockwise */
+#define IMU_POSE90_SIGN           1
+#define IMU_POSE180_AXIS          2    /* upside down */
+#define IMU_POSE180_SIGN          -1
+#define IMU_POSE270_AXIS          1    /* turned to the right: the picture turns 90 degrees anticlockwise */
+#define IMU_POSE270_SIGN          -1
+/* which axis gravity pulls on when the dongle lies flat on the desk, and with what sign (&imu IMU_SET_FLAT);
+ * with the display facing the ceiling the sensor reads about X +1000 */
+#define IMU_FLAT_AXIS             0
 #define IMU_FLAT_SIGN             1
 /* sensor offsets in mg (what the sensor reads on a flat surface minus what it should read); &imu IMU_SET_FLAT
  * measures them again until the next restart. Usually 0. */
@@ -23,10 +34,10 @@
 #define IMU_OFFSET_Y              0
 #define IMU_OFFSET_Z              0
 
-/* ORIENTATION (0 or 180 degrees) */
-#define IMU_FLIP_MG               600  /* the up axis must pass this (600 mg = about 37 degrees) to flip */
+/* ORIENTATION */
+#define IMU_FLIP_MG               600  /* the axis of a position must pass this (600 mg = about 37 degrees) */
 #define IMU_FLIP_DELAY_MS         1500 /* ... and the dongle must then be still for this long */
-#define IMU_ORIENT_DEFAULT        0    /* until the first still reading: 0 or 180 */
+#define IMU_ORIENT_DEFAULT        0    /* until the first still reading: 0, 90, 180 or 270 */
 
 /* MOTION: the dongle was picked up, moved or knocked */
 #define IMU_MOTION_MG             60   /* change of the acceleration between two readings */

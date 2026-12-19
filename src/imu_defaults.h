@@ -7,14 +7,32 @@
 #endif
 #endif
 
-#ifndef IMU_UP_AXIS
-#define IMU_UP_AXIS 1
+#ifndef IMU_POSE0_AXIS
+#define IMU_POSE0_AXIS 2
 #endif
-#ifndef IMU_UP_SIGN
-#define IMU_UP_SIGN 1
+#ifndef IMU_POSE0_SIGN
+#define IMU_POSE0_SIGN 1
+#endif
+#ifndef IMU_POSE90_AXIS
+#define IMU_POSE90_AXIS 1
+#endif
+#ifndef IMU_POSE90_SIGN
+#define IMU_POSE90_SIGN 1
+#endif
+#ifndef IMU_POSE180_AXIS
+#define IMU_POSE180_AXIS 2
+#endif
+#ifndef IMU_POSE180_SIGN
+#define IMU_POSE180_SIGN -1
+#endif
+#ifndef IMU_POSE270_AXIS
+#define IMU_POSE270_AXIS 1
+#endif
+#ifndef IMU_POSE270_SIGN
+#define IMU_POSE270_SIGN -1
 #endif
 #ifndef IMU_FLAT_AXIS
-#define IMU_FLAT_AXIS 2
+#define IMU_FLAT_AXIS 0
 #endif
 #ifndef IMU_FLAT_SIGN
 #define IMU_FLAT_SIGN 1
@@ -98,14 +116,20 @@
 #define IMU_MOUSE_GYRO_DEADZONE 1200
 #endif
 
-#if IMU_UP_AXIS < 0 || IMU_UP_AXIS > 2 || IMU_FLAT_AXIS < 0 || IMU_FLAT_AXIS > 2
-#error "imu_config.h: an axis is 0 (X), 1 (Y) or 2 (Z)"
+#if IMU_POSE0_AXIS < -1 || IMU_POSE0_AXIS > 2 || IMU_POSE90_AXIS < -1 || IMU_POSE90_AXIS > 2 || \
+	IMU_POSE180_AXIS < -1 || IMU_POSE180_AXIS > 2 || IMU_POSE270_AXIS < -1 || IMU_POSE270_AXIS > 2
+#error "imu_config.h: a pose axis is 0 (X), 1 (Y), 2 (Z) or -1 (not used)"
 #endif
-#if (IMU_UP_SIGN != 1 && IMU_UP_SIGN != -1) || (IMU_FLAT_SIGN != 1 && IMU_FLAT_SIGN != -1)
+#if IMU_FLAT_AXIS < 0 || IMU_FLAT_AXIS > 2
+#error "imu_config.h: IMU_FLAT_AXIS is 0 (X), 1 (Y) or 2 (Z)"
+#endif
+#if (IMU_POSE0_SIGN != 1 && IMU_POSE0_SIGN != -1) || (IMU_POSE90_SIGN != 1 && IMU_POSE90_SIGN != -1) || \
+	(IMU_POSE180_SIGN != 1 && IMU_POSE180_SIGN != -1) || (IMU_POSE270_SIGN != 1 && IMU_POSE270_SIGN != -1) || \
+	(IMU_FLAT_SIGN != 1 && IMU_FLAT_SIGN != -1)
 #error "imu_config.h: a sign is 1 or -1"
 #endif
-#if IMU_ORIENT_DEFAULT != 0 && IMU_ORIENT_DEFAULT != 180
-#error "imu_config.h: IMU_ORIENT_DEFAULT is 0 or 180"
+#if IMU_ORIENT_DEFAULT != 0 && IMU_ORIENT_DEFAULT != 90 && IMU_ORIENT_DEFAULT != 180 && IMU_ORIENT_DEFAULT != 270
+#error "imu_config.h: IMU_ORIENT_DEFAULT is 0, 90, 180 or 270"
 #endif
 #if IMU_SHAKE_PEAKS < 2 || IMU_SHAKE_PEAKS > 8
 #error "imu_config.h: IMU_SHAKE_PEAKS is 2..8"

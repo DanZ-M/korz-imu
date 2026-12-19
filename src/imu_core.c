@@ -95,20 +95,28 @@ unsigned imu_feed(struct imu *s, const struct korz_imu_sample *in, uint32_t now)
 		}
 	}
 
-	/* orientation: the up axis must pass the limit, and the dongle must have been still for a while */
+	/* orientation: gravity must lie on the axis of one of the positions, and the dongle must have been
+	 * still for a while. Other positions (flat, in the middle of a turn) keep the last orientation. */
 	if (!s->locked && !s->moving && (uint32_t)(now - s->last_over) >= IMU_FLIP_DELAY_MS) {
-		int32_t u = IMU_UP_SIGN * c[IMU_UP_AXIS];
-		int cand = s->orient;
+		static const struct {
+			int8_t axis, sign;
+			int16_t deg;
+		} poses[4] = {
+			{IMU_POSE0_AXIS, IMU_POSE0_SIGN, 0},
+			{IMU_POSE90_AXIS, IMU_POSE90_SIGN, 90},
+			{IMU_POSE180_AXIS, IMU_POSE180_SIGN, 180},
+			{IMU_POSE270_AXIS, IMU_POSE270_SIGN, 270},
+		};
 
-		if (u > IMU_FLIP_MG) {
-			cand = 0;
-		} else if (u < -IMU_FLIP_MG) {
-			cand = 180;
-		}
-		if (cand != s->orient || (!s->known && (u > IMU_FLIP_MG || u < -IMU_FLIP_MG))) {
-			s->orient = (int16_t)cand;
-			s->known = true;
-			ev |= IMU_EV_ORIENT;
+		for (int i = 0; i < 4; i++) {
+			if (poses[i].axis >= 0 && poses[i].sign * s->raw[poses[i].axis] > IMU_FLIP_MG) {
+				if (poses[i].deg != s->orient || !s->known) {
+					s->orient = poses[i].deg;
+					s->known = true;
+					ev |= IMU_EV_ORIENT;
+				}
+				break;
+			}
 		}
 	}
 	return ev;

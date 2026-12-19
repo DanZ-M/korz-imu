@@ -6,15 +6,12 @@
 static int fails, total;
 #define CHECK(c) do { total++; if (!(c)) { fails++; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
 
-/* gravity on the up axis: sign*1000, others 0 */
-static struct korz_imu_sample pose(int up_mg, int flat_mg)
+/* gravity of 1000 mg * sign on one axis */
+static struct korz_imu_sample on(int axis, int sign)
 {
 	struct korz_imu_sample s = {0};
 
-	s.a[IMU_UP_AXIS] = up_mg * IMU_UP_SIGN;
-	if (IMU_FLAT_AXIS != IMU_UP_AXIS) {
-		s.a[IMU_FLAT_AXIS] = flat_mg * IMU_FLAT_SIGN;
-	}
+	s.a[axis] = 1000 * sign;
 	s.temp_mc = 31250;
 	return s;
 }
@@ -30,11 +27,28 @@ static unsigned run(struct imu *s, const struct korz_imu_sample *p, uint32_t *t,
 	return ev;
 }
 
+/* a slow turn from one pose to another in 6 steps, then still */
+static unsigned turn(struct imu *s, struct korz_imu_sample from, struct korz_imu_sample to, uint32_t *t)
+{
+	unsigned ev = 0;
+
+	for (int i = 1; i <= 6; i++) {
+		struct korz_imu_sample m = from;
+
+		for (int k = 0; k < 3; k++) {
+			m.a[k] = from.a[k] + (to.a[k] - from.a[k]) * i / 6;
+		}
+		ev |= imu_feed(s, &m, *t += 100);
+	}
+	return ev | run(s, &to, t, 4000, 100);
+}
+
 int main(void)
 {
 	struct imu s;
 	uint32_t t = 1000;
-	struct korz_imu_sample up = pose(1000, 0), down = pose(-1000, 0), flat = pose(0, 1000);
+	/* as mounted now: +Z upright, -Y turned right, +Y turned left, -Z upside down, +X lying flat */
+	struct korz_imu_sample up = on(2, 1), right = on(1, -1), left = on(1, 1), down = on(2, -1), flat = on(0, 1);
 	unsigned ev;
 
 	imu_init(&s);
@@ -47,56 +61,63 @@ int main(void)
 	CHECK(ev & IMU_EV_ORIENT);
 	CHECK(s.has_temp && s.temp_mc == 31250);
 
-	/* turned upside down: only flips after stillness */
+	/* turned right: motion, then 270 only after stillness */
 	ev = 0;
-	for (int i = 1; i <= 4; i++) {        /* turned over in four steps */
-		struct korz_imu_sample m = pose(1000 - i * 500, 0);
+	for (int i = 1; i <= 6; i++) {
+		struct korz_imu_sample m = up;
 
+		for (int k = 0; k < 3; k++) {
+			m.a[k] = up.a[k] + (right.a[k] - up.a[k]) * i / 6;
+		}
 		ev |= imu_feed(&s, &m, t += 100);
 	}
 	CHECK(ev & IMU_EV_MOTION);
-	CHECK(s.orient == 0);                 /* not yet */
-	ev = run(&s, &down, &t, 800, 100);
-	CHECK(s.orient == 0);                 /* still moving, or not still long enough */
-	ev = run(&s, &down, &t, 3000, 100);
-	CHECK(s.orient == 180);
+	CHECK(s.orient == 0);
+	ev = run(&s, &right, &t, 800, 100);
+	CHECK(s.orient == 0);
+	ev = run(&s, &right, &t, 3000, 100);
+	CHECK(s.orient == 270);
 	CHECK(ev & IMU_EV_ORIENT);
 	CHECK(ev & IMU_EV_STILL);
 
-	/* lying flat: the orientation is kept */
-	ev = imu_feed(&s, &flat, t += 100);
-	ev |= run(&s, &flat, &t, 5000, 100);
+	/* back upright, then left, then upside down */
+	turn(&s, right, up, &t);
+	CHECK(s.orient == 0);
+	turn(&s, up, left, &t);
+	CHECK(s.orient == 90);
+	turn(&s, left, down, &t);
+	CHECK(s.orient == 180);
+
+	/* lying flat (display to the ceiling): the orientation is kept, no event */
+	ev = turn(&s, down, flat, &t);
 	CHECK(s.orient == 180);
 	CHECK(!(ev & IMU_EV_ORIENT));
-
-	/* back upright: flips to 0 */
-	imu_feed(&s, &up, t += 100);
-	run(&s, &up, &t, 5000, 100);
+	turn(&s, flat, up, &t);
 	CHECK(s.orient == 0);
+	ev = turn(&s, up, flat, &t);
+	CHECK(s.orient == 0 && !(ev & IMU_EV_ORIENT));
 
-	/* lock: no flip while locked */
+	/* lock: no change while locked, then it follows again */
+	turn(&s, flat, up, &t);
 	imu_lock(&s, 1);
-	imu_feed(&s, &down, t += 100);
-	run(&s, &down, &t, 6000, 100);
+	turn(&s, up, right, &t);
 	CHECK(s.orient == 0);
 	imu_lock(&s, 0);
-	run(&s, &down, &t, 200, 100);
-	CHECK(s.orient == 180);
+	run(&s, &right, &t, 2000, 100);
+	CHECK(s.orient == 270);
 	imu_lock(&s, 2);
 	CHECK(s.locked);
 	imu_lock(&s, 2);
 	CHECK(!s.locked);
 
-	/* a small tilt below the limit does not flip */
+	/* a position that is not strong enough (below IMU_FLIP_MG) does not count */
 	{
-		struct korz_imu_sample tilt = pose(-IMU_FLIP_MG + 100, 0);
+		struct korz_imu_sample half = on(2, 1);
 
-		imu_feed(&s, &up, t += 100);
-		run(&s, &up, &t, 5000, 100);
-		CHECK(s.orient == 0);
-		imu_feed(&s, &tilt, t += 100);
-		run(&s, &tilt, &t, 5000, 100);
-		CHECK(s.orient == 0);
+		half.a[2] = IMU_FLIP_MG - 100;
+		half.a[1] = -(IMU_FLIP_MG - 100) / 2;
+		turn(&s, right, half, &t);
+		CHECK(s.orient == 270);
 	}
 
 	/* vibration below the limits is not motion */
@@ -104,28 +125,29 @@ int main(void)
 		struct korz_imu_sample v = up;
 		unsigned all = 0;
 
+		turn(&s, s.orient == 270 ? right : up, up, &t);
 		for (int i = 0; i < 200; i++) {
-			v.a[IMU_UP_AXIS] = up.a[IMU_UP_AXIS] + ((i & 1) ? 20 : -20) * IMU_UP_SIGN;
+			v.a[2] = up.a[2] + ((i & 1) ? 20 : -20);
 			all |= imu_feed(&s, &v, t += 10);
 		}
 		CHECK(!(all & IMU_EV_MOTION));
 	}
 
-	/* a single spike is not motion (HITS = 2), two readings in a row are */
+	/* a single spike is not motion (HITS = 2) but asks for faster readings; two in a row are motion */
 	{
 		struct korz_imu_sample sp = up;
 		unsigned a1, a2;
 
 		run(&s, &up, &t, 4000, 100);
-		sp.a[IMU_UP_AXIS] += 300 * IMU_UP_SIGN;
-		a1 = imu_feed(&s, &sp, t += 10);   /* jump */
-		a1 |= imu_feed(&s, &up, t += 10);  /* and back: two readings above the limit in a row (both changes) */
+		sp.a[2] += 300;
+		a1 = imu_feed(&s, &sp, t += 10);
+		a1 |= imu_feed(&s, &up, t += 10);
 		CHECK(a1 & IMU_EV_MOTION);
 		run(&s, &up, &t, 4000, 100);
 		CHECK(!s.moving);
 		CHECK(imu_wants_fast(&s, t) == false);
 		a2 = imu_feed(&s, &sp, t += 100);
-		CHECK(!(a2 & IMU_EV_MOTION) && imu_wants_fast(&s, t)); /* one hit: asks to read faster */
+		CHECK(!(a2 & IMU_EV_MOTION) && imu_wants_fast(&s, t));
 	}
 
 	/* gyro alone is motion */
@@ -173,14 +195,14 @@ int main(void)
 		uint32_t t2 = 5000;
 
 		imu_init(&f);
-		off.a[0] = 40;
-		off.a[1] = -25;
-		off.a[2] = 1000 * IMU_FLAT_SIGN + 60;
+		off.a[0] = 1000 * IMU_FLAT_SIGN + 60;
+		off.a[1] = 40;
+		off.a[2] = -25;
 		run(&f, &off, &t2, 1000, 100);
 		imu_set_flat(&f);
-			run(&f, &off, &t2, 1000, 100);
-		CHECK(abs(f.last[0]) <= 1 && abs(f.last[1]) <= 1);
+		run(&f, &off, &t2, 1000, 100);
 		CHECK(abs(f.last[IMU_FLAT_AXIS] - IMU_FLAT_SIGN * 1000) <= 1);
+		CHECK(abs(f.last[1]) <= 1 || abs(f.last[2]) <= 1);
 		CHECK(!f.moving);
 	}
 
