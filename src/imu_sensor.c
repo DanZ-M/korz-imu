@@ -169,6 +169,9 @@ static void tick(struct k_work *w)
 	if (ev & IMU_EV_SHAKE) {
 		raise(KORZ_IMU_SHAKE, orient);
 	}
+	if (ev & IMU_EV_RESEED) {
+		LOG_INF("gyro rest value taken again (it was off at the start)");
+	}
 	if (ev & IMU_EV_ORIENT) {
 		LOG_INF("orientation %d", orient);
 		raise(KORZ_IMU_ORIENT, orient);

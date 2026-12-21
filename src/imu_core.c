@@ -44,13 +44,36 @@ unsigned imu_feed(struct imu *s, const struct korz_imu_sample *in, uint32_t now)
 		memcpy(s->bias, in->g, sizeof(s->bias));
 		s->last_motion = now;
 		s->last_over = now;
+		s->last_acc = now;
+		s->over_t0 = now;
 		s->last_peak = now - IMU_SHAKE_GAP_MS;
 		return 0;
 	}
 
 	int32_t da = maxabs3(c, s->last);
 	int32_t gm = maxabs3(in->g, s->bias);
+
 	bool over = da > IMU_MOTION_MG || gm > IMU_MOTION_MDPS;
+
+	/* The gyro rest value is the first reading. If the dongle was turning then, every later reading
+	 * looks like motion, the rest value is never corrected (that only happens while still) and the
+	 * orientation is never looked for. A gyro that has said "moving" for a long time while the
+	 * acceleration has not changed is wrong about its rest value: take it again. (A short gyro
+	 * impulse is real motion and is left alone.) */
+	if (da > IMU_MOTION_MG) {
+		s->last_acc = now;
+	}
+	if (!over) {
+		s->over_t0 = now;
+	} else if (IMU_BIAS_RESEED_MS > 0 && gm > IMU_MOTION_MDPS &&
+		   (uint32_t)(now - s->over_t0) >= IMU_BIAS_RESEED_MS &&
+		   (uint32_t)(now - s->last_acc) >= IMU_BIAS_RESEED_MS) {
+		memcpy(s->bias, in->g, sizeof(s->bias));
+		gm = 0;
+		over = da > IMU_MOTION_MG;
+		s->over_t0 = now;
+		ev |= IMU_EV_RESEED;
+	}
 
 	memcpy(s->last, c, sizeof(c));
 	if (over) {

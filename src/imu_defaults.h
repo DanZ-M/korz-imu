@@ -64,6 +64,9 @@
 #ifndef IMU_MOTION_HITS
 #define IMU_MOTION_HITS 2
 #endif
+#ifndef IMU_BIAS_RESEED_MS
+#define IMU_BIAS_RESEED_MS 3000
+#endif
 #ifndef IMU_STILL_MS
 #define IMU_STILL_MS 1500
 #endif
@@ -130,6 +133,9 @@
 #endif
 #if IMU_ORIENT_DEFAULT != 0 && IMU_ORIENT_DEFAULT != 90 && IMU_ORIENT_DEFAULT != 180 && IMU_ORIENT_DEFAULT != 270
 #error "imu_config.h: IMU_ORIENT_DEFAULT is 0, 90, 180 or 270"
+#endif
+#if IMU_BIAS_RESEED_MS != 0 && (IMU_BIAS_RESEED_MS < 500 || IMU_BIAS_RESEED_MS > 60000)
+#error "imu_config.h: IMU_BIAS_RESEED_MS is 0 (off) or 500..60000"
 #endif
 #if IMU_SHAKE_PEAKS < 2 || IMU_SHAKE_PEAKS > 8
 #error "imu_config.h: IMU_SHAKE_PEAKS is 2..8"

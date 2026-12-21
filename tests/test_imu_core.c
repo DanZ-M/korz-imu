@@ -51,6 +51,24 @@ int main(void)
 	struct korz_imu_sample up = on(2, 1), right = on(1, -1), left = on(1, 1), down = on(2, -1), flat = on(0, 1);
 	unsigned ev;
 
+	/* turning at the start: the first gyro reading is far from rest. Without the fix the dongle counts
+	 * as moving for ever and the orientation is never found. */
+	{
+		struct imu b;
+		struct korz_imu_sample first = right, rest = right;
+		uint32_t tb = 1000;
+		unsigned evb = 0;
+
+		first.g[0] = 90000;
+		first.g[1] = -40000;
+		imu_init(&b);
+		evb |= imu_feed(&b, &first, tb);
+		evb |= run(&b, &rest, &tb, 8000, 100);
+		CHECK(evb & IMU_EV_RESEED);
+		CHECK(b.known && b.orient == 270);
+		CHECK(!b.moving);
+	}
+
 	imu_init(&s);
 	CHECK(s.orient == IMU_ORIENT_DEFAULT && !s.known);
 

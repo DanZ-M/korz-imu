@@ -44,6 +44,7 @@
 #define IMU_MOTION_MDPS           8000 /* rotation speed (milli-degrees per second) */
 #define IMU_MOTION_HITS           2    /* readings in a row above the limits */
 #define IMU_STILL_MS              1500 /* no motion for this long = still */
+#define IMU_BIAS_RESEED_MS        3000 /* the gyro says moving but the acceleration has not changed for this long: take the gyro rest value again (0 = never; 500..60000) */
 
 /* SHAKE */
 #define IMU_SHAKE_MG              500  /* a peak is a change this big between two readings */

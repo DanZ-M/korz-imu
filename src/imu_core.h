@@ -9,6 +9,7 @@
 #define IMU_EV_STILL  2 /* ... and is still again */
 #define IMU_EV_SHAKE  4
 #define IMU_EV_ORIENT 8 /* the orientation changed (or was found for the first time) */
+#define IMU_EV_RESEED 16 /* the gyro rest value was taken again (it was off, e.g. the dongle was turning at the start) */
 
 struct imu {
 	int32_t off[3];       /* offsets from the flat reference, mg */
@@ -24,6 +25,8 @@ struct imu {
 	uint8_t hits;
 	uint32_t last_motion;
 	uint32_t last_over;   /* last reading above the limits (even a single one) */
+	uint32_t last_acc;    /* last time the acceleration changed above the limit */
+	uint32_t over_t0;     /* start of the present run of readings above the limits */
 	uint32_t last_peak;
 	uint32_t peak_t[8];
 	uint8_t peak_n;

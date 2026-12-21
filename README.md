@@ -16,3 +16,7 @@ Wiring (bus, address, pins) is in the shield overlays of the config repo.
 
 The e-paper (korz-epaper) listens to `korz_imu_changed` to wake the eyes; it needs nothing else from here.
 Planned: the display flip (needs a small change in the e-paper driver), the temperature on the screen.
+
+## Gyro rest value
+
+The gyro rest value is the first reading after the start. If the dongle was turning then, the module could count as moving for ever and never find the orientation. Now, when the gyro says "moving" for `IMU_BIAS_RESEED_MS` (default 3000) while the acceleration has not changed, the rest value is taken again and the log says "gyro rest value taken again". `0` switches this off.
