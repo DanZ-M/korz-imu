@@ -100,6 +100,12 @@
 #ifndef IMU_MOUSE_LAYER
 #define IMU_MOUSE_LAYER 2
 #endif
+#ifndef IMU_MOUSE_START
+#define IMU_MOUSE_START 1
+#endif
+#if IMU_MOUSE_START < 0 || IMU_MOUSE_START > 1
+#error "imu_config.h: IMU_MOUSE_START must be 0 or 1"
+#endif
 #ifndef IMU_MOUSE_GYRO
 #define IMU_MOUSE_GYRO 0
 #endif

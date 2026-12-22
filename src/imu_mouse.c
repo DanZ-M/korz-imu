@@ -15,6 +15,7 @@
 #include <zephyr/input/input.h>
 #include <zephyr/logging/log.h>
 #include <stdlib.h>
+#include <string.h>
 #include <korz/imu.h>
 
 #include "imu_defaults.h"
@@ -36,6 +37,7 @@ struct imu_data {
 	int32_t sum[5]; /* ax ay gx gy gz */
 	int32_t base[5];
 	uint16_t cal_n;
+	uint32_t zero_seen; /* korz_imu_mouse_zero_seq() when the neutral was last asked for */
 	int32_t acc[2];
 	bool en_prev;
 };
@@ -72,6 +74,14 @@ static void imu_tick(const struct korz_imu_sample *smp, uint32_t dt_ms, void *us
 	struct imu_data *data = dev->data;
 	int32_t v[5] = {smp->a[0], smp->a[1], smp->g[0], smp->g[1], smp->g[2]};
 
+	uint32_t zs = korz_imu_mouse_zero_seq();
+
+	if (zs != data->zero_seen) { /* &imu IMU_MOUSE_ZERO: measure the neutral again */
+		data->zero_seen = zs;
+		data->cal_n = 0;
+		memset(data->sum, 0, sizeof(data->sum));
+		data->acc[0] = data->acc[1] = 0;
+	}
 	if (data->cal_n < CAL_SAMPLES) {
 		for (int i = 0; i < 5; i++) {
 			data->sum[i] += v[i];

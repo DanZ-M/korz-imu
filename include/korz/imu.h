@@ -37,6 +37,9 @@ typedef void (*korz_imu_cb)(const struct korz_imu_sample *s, uint32_t dt_ms, voi
 int korz_imu_subscribe(korz_imu_cb cb, void *user);
 /* true while the mouse layer is active (or the layer setting is -1): the mouse wants fast readings */
 bool korz_imu_mouse_wanted(void);
+/* the mouse switch (&imu IMU_MOUSE_TOGGLE) and the counter that goes up at every IMU_MOUSE_ZERO */
+bool korz_imu_mouse_enabled(void);
+uint32_t korz_imu_mouse_zero_seq(void);
 #else
 static inline void korz_imu_command(int cmd) { (void)cmd; }
 static inline int korz_imu_orientation(void) { return 0; }

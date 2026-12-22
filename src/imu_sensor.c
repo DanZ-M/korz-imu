@@ -34,6 +34,9 @@ static struct k_work_delayable work;
 static uint32_t last_t, boot_t;
 static bool have_last_t;
 static bool mouse_layer_on;
+static bool mouse_enabled = IMU_MOUSE_START;
+static uint32_t mouse_zero_seq;   /* goes up at every IMU_MOUSE_ZERO: the mouse takes its neutral again */
+static uint32_t mouse_zero_until; /* read fast until then, so the neutral is taken quickly */
 static struct {
 	korz_imu_cb cb;
 	void *user;
@@ -67,10 +70,27 @@ int korz_imu_subscribe(korz_imu_cb cb, void *user)
 bool korz_imu_mouse_wanted(void)
 {
 #if IMU_MOUSE_LAYER < 0
-	return true;
+	return mouse_enabled;
 #else
-	return mouse_layer_on;
+	return mouse_enabled && mouse_layer_on;
 #endif
+}
+
+bool korz_imu_mouse_enabled(void)
+{
+	return mouse_enabled;
+}
+
+uint32_t korz_imu_mouse_zero_seq(void)
+{
+	return mouse_zero_seq;
+}
+
+static void mouse_zero(void)
+{
+	mouse_zero_seq++;
+	mouse_zero_until = k_uptime_get_32() + 1500;
+	LOG_INF("mouse neutral: taken again, keep the dongle still");
 }
 
 int korz_imu_orientation(void)
@@ -99,6 +119,19 @@ void korz_imu_command(int cmd)
 	case IMU_ORIENT_LOCK: imu_lock(&core, 1); break;
 	case IMU_ORIENT_AUTO: imu_lock(&core, 0); break;
 	case IMU_ORIENT_TOGGLE: imu_lock(&core, 2); break;
+	case IMU_MOUSE_ZERO: mouse_zero(); break;
+	case IMU_MOUSE_TOGGLE:
+	case IMU_MOUSE_ON:
+	case IMU_MOUSE_OFF: {
+		bool on = cmd == IMU_MOUSE_TOGGLE ? !mouse_enabled : cmd == IMU_MOUSE_ON;
+
+		if (on && !mouse_enabled) {
+			mouse_zero(); /* switched on in a new pose: no jump */
+		}
+		mouse_enabled = on;
+		LOG_INF("mouse %s", on ? "on" : "off");
+		break;
+	}
 	default: break;
 	}
 	k_mutex_unlock(&core_lock);
@@ -180,7 +213,8 @@ static void tick(struct k_work *w)
 	if ((uint32_t)(now - boot_t) < IMU_BOOT_FAST_MS) {
 		fast = true;
 	}
-	if (IS_ENABLED(CONFIG_KORZ_IMU_MOUSE) && korz_imu_mouse_wanted()) {
+	if (IS_ENABLED(CONFIG_KORZ_IMU_MOUSE) &&
+	    (korz_imu_mouse_wanted() || (int32_t)(mouse_zero_until - now) > 0)) {
 		fast = true;
 	}
 	k_work_reschedule(&work, K_MSEC(fast ? IMU_POLL_FAST_MS : IMU_POLL_SLOW_MS));
